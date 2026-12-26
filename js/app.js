@@ -451,6 +451,7 @@ function renderNavigation() {
 
   document.querySelectorAll('[data-nav]').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (currentUser?.subscription?.isExpired && !currentUser.isAdmin && !currentUser.isDemo) return;
       store.updateSettings({ activeTab: btn.getAttribute('data-nav') });
       window.scrollTo({ top: 0, behavior: 'instant' });
     });
@@ -458,6 +459,7 @@ function renderNavigation() {
 
   sidebarBooksList.querySelectorAll('[data-sbook]').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (currentUser?.subscription?.isExpired && !currentUser.isAdmin && !currentUser.isDemo) return;
       store.updateSettings({ activeBookId: btn.getAttribute('data-sbook'), activeTab: 'ledger' });
     });
   });
