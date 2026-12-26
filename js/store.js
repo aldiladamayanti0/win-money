@@ -348,7 +348,7 @@ function sanitizeState(raw, fallbackName = 'Pemilik') {
       currency: CURRENCIES[s.currency] ? s.currency : 'IDR',
       hideBalances: Boolean(s.hideBalances),
       compactMode: Boolean(s.compactMode),
-      activeTab: ['ledger', 'wallet', 'analysis', 'more'].includes(s.activeTab) ? s.activeTab : 'ledger',
+      activeTab: ['ledger', 'wallet', 'analysis', 'more', 'admin'].includes(s.activeTab) ? s.activeTab : 'ledger',
       activeBookId: bookIds.has(s.activeBookId) ? s.activeBookId : books[0].id,
       selectedMonth: /^\d{4}-\d{2}$/.test(String(s.selectedMonth || '')) ? String(s.selectedMonth) : todayISO().slice(0, 7),
       walletSort: ['group', 'balance', 'name'].includes(s.walletSort) ? s.walletSort : 'group'

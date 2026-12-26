@@ -15,13 +15,21 @@ import {
   renderMoreView,
   resetUiState
 } from './views.js';
+import { renderAdminView, resetAdminState } from './admin.js';
 
-const NAV_TABS = [
+const BASE_NAV_TABS = [
   { id: 'ledger', label: 'Buku Kas', icon: 'nav-ledger' },
   { id: 'wallet', label: 'Dompet', icon: 'nav-wallet' },
   { id: 'analysis', label: 'Analisis', icon: 'nav-analysis' },
   { id: 'more', label: 'Lainnya', icon: 'nav-more' }
 ];
+
+function getVisibleTabs() {
+  if (currentUser?.isAdmin) {
+    return [...BASE_NAV_TABS, { id: 'admin', label: 'Admin', icon: 'nav-admin' }];
+  }
+  return BASE_NAV_TABS;
+}
 
 const authScreen = document.getElementById('authScreen');
 const appShell = document.getElementById('app');
@@ -116,6 +124,7 @@ async function handleLogout() {
   await auth.logout();
   store.unload();
   resetUiState();
+  resetAdminState();
   currentUser = null;
   authDraft = { loginUsername: '', regDisplayName: '', regUsername: '', regReferral: '', regPassword: '', regConfirm: '' };
   mainViewport.innerHTML = '';
@@ -153,7 +162,13 @@ function enterAppForUser(user, { remoteState = null, withDemoData = false } = {}
   currentUser = user;
   authDraft = { loginUsername: '', regDisplayName: '', regUsername: '', regReferral: '', regPassword: '', regConfirm: '' };
   resetUiState();
+  resetAdminState();
   store.loadForUser(user, { remoteState, withDemoData });
+  if (user.isAdmin) {
+    store.state.settings.activeTab = 'admin';
+  } else if (store.state.settings.activeTab === 'admin') {
+    store.state.settings.activeTab = 'ledger';
+  }
   authScreen.style.display = 'none';
   authScreen.innerHTML = '';
   appShell.style.display = 'flex';
@@ -401,14 +416,16 @@ function renderNavigation() {
     sidebarUserGreeting.textContent = `Halo, ${currentUser.displayName}`;
   }
 
-  mobileBottomNav.innerHTML = NAV_TABS.map(tab => `
+  const tabs = getVisibleTabs();
+  mobileBottomNav.style.gridTemplateColumns = `repeat(${tabs.length}, 1fr)`;
+  mobileBottomNav.innerHTML = tabs.map(tab => `
     <button type="button" class="bottom-nav-item ${activeTab === tab.id ? 'active' : ''}" data-nav="${tab.id}">
       <span class="bottom-nav-icon">${icon(tab.icon)}</span>
       <span>${tab.label}</span>
     </button>
   `).join('');
 
-  sidebarNav.innerHTML = NAV_TABS.map(tab => `
+  sidebarNav.innerHTML = tabs.map(tab => `
     <button type="button" class="sidebar-nav-item ${activeTab === tab.id ? 'active' : ''}" data-nav="${tab.id}">
       ${icon(tab.icon)}
       <span>${tab.label}</span>
@@ -454,7 +471,9 @@ function renderApp() {
   renderNavigation();
 
   const activeTab = store.state.settings.activeTab || 'ledger';
-  if (activeTab === 'ledger') {
+  if (activeTab === 'admin' && currentUser?.isAdmin) {
+    renderAdminView(mainViewport, appContext);
+  } else if (activeTab === 'ledger') {
     renderLedgerView(mainViewport, appContext);
   } else if (activeTab === 'wallet') {
     renderWalletView(mainViewport, appContext);

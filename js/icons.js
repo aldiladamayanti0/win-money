@@ -48,6 +48,13 @@ export const ICONS = {
       <line x1="11" y1="28.5" x2="29" y2="28.5" stroke="#8C6E95" stroke-width="1.6" stroke-dasharray="1.8 2.8" stroke-linecap="round"/>
     </svg>`,
 
+  'nav-admin': `
+    <svg viewBox="0 0 40 40" fill="none">
+      <path d="M20 6 L32 11 V20 C32 27.5 26.8 32.8 20 35 C13.2 32.8 8 27.5 8 20 V11 Z" fill="#FCE2EC" stroke="${S}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M13.5 22 L15.5 15 L20 18.5 L24.5 15 L26.5 22 Z" fill="#FDE18D" stroke="${S}" stroke-width="1.6" stroke-linejoin="round"/>
+      <line x1="14" y1="25.5" x2="26" y2="25.5" stroke="${S}" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`,
+
   // ---- Category Icons (Exact Money+ Kawaii Style) ----
   'food': `
     <svg viewBox="0 0 40 40" fill="none">
