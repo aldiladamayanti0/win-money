@@ -9,6 +9,8 @@
  */
 
 import { ICONS } from './icons.js';
+import { supabaseRpc } from './supabase.js';
+import { auth } from './auth.js';
 
 const DATA_PREFIX = 'win_money_data_v1_';
 
@@ -371,37 +373,92 @@ class WinMoneyStore {
     this.ownerName = 'Pemilik';
     this.state = createFreshState('Pemilik');
     this.listeners = new Set();
+    this.syncTimer = null;
+    this.pendingCloudSave = false;
   }
 
   storageKey(userId = this.userId) {
     return `${DATA_PREFIX}${userId || 'guest'}`;
   }
 
-  loadForUser(user, { withDemoData = false } = {}) {
+  loadForUser(user, { remoteState = null, withDemoData = false } = {}) {
     this.userId = user.id;
     this.ownerName = user.displayName || 'Pemilik';
-    const key = this.storageKey(user.id);
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        this.state = sanitizeState(parsed, this.ownerName);
-        this.saveRaw();
-        this.notify();
-        return;
+    let initializedFromRemote = false;
+
+    if (remoteState && typeof remoteState === 'object' && Array.isArray(remoteState.transactions)) {
+      try {
+        this.state = sanitizeState(remoteState, this.ownerName);
+        initializedFromRemote = true;
+      } catch (e) {
+        console.warn('State cloud tidak valid, fallback ke lokal/awal:', e);
       }
-    } catch (e) {
-      console.warn('Data korup terdeteksi, membuat ulang state bersih:', e);
     }
 
-    this.state = (user.isDemo || withDemoData)
-      ? createSeedState(this.ownerName)
-      : createFreshState(this.ownerName);
+    if (!initializedFromRemote) {
+      const key = this.storageKey(user.id);
+      let loadedLocal = false;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          this.state = sanitizeState(parsed, this.ownerName);
+          loadedLocal = true;
+        }
+      } catch (e) {
+        console.warn('Data lokal korup, membuat ulang state bersih:', e);
+      }
+
+      if (!loadedLocal) {
+        this.state = (user.isDemo || withDemoData)
+          ? createSeedState(this.ownerName)
+          : createFreshState(this.ownerName);
+      }
+      // Push initial state to Supabase cloud right away
+      this.saveRaw();
+      this.flushCloudSave();
+      this.notify();
+      return;
+    }
+
     this.saveRaw();
     this.notify();
   }
 
+  async flushCloudSave() {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    if (!this.userId) return;
+    const token = auth.getToken();
+    if (!token) return;
+    this.pendingCloudSave = false;
+    try {
+      await supabaseRpc('wm_save_state', {
+        p_token: token,
+        p_state: this.state
+      });
+    } catch (e) {
+      console.warn('Sinkronisasi cloud tertunda:', e.message);
+    }
+  }
+
+  scheduleCloudSave() {
+    if (!this.userId) return;
+    this.pendingCloudSave = true;
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => {
+      this.flushCloudSave();
+    }, 350);
+  }
+
   unload() {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    this.pendingCloudSave = false;
     this.userId = null;
     this.ownerName = 'Pemilik';
     this.state = createFreshState('Pemilik');
@@ -431,6 +488,7 @@ class WinMoneyStore {
 
   save() {
     this.saveRaw();
+    this.scheduleCloudSave();
     this.notify();
   }
 

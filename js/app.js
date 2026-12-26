@@ -107,10 +107,13 @@ const txModal = new TransactionModal({
   openSubModal
 });
 
-function handleLogout() {
+async function handleLogout() {
   txModal.close();
   closeSubModal();
-  auth.logout();
+  if (store.pendingCloudSave) {
+    await store.flushCloudSave();
+  }
+  await auth.logout();
   store.unload();
   resetUiState();
   currentUser = null;
@@ -146,11 +149,11 @@ function showAuthView() {
   renderAuthScreen();
 }
 
-function enterAppForUser(user, { withDemoData = false } = {}) {
+function enterAppForUser(user, { remoteState = null, withDemoData = false } = {}) {
   currentUser = user;
   authDraft = { loginUsername: '', regDisplayName: '', regUsername: '', regReferral: '', regPassword: '', regConfirm: '' };
   resetUiState();
-  store.loadForUser(user, { withDemoData });
+  store.loadForUser(user, { remoteState, withDemoData });
   authScreen.style.display = 'none';
   authScreen.innerHTML = '';
   appShell.style.display = 'flex';
@@ -160,7 +163,6 @@ function enterAppForUser(user, { withDemoData = false } = {}) {
 
 function renderAuthScreen() {
   const isLogin = authTab === 'login';
-  const lockSec = auth.getLockoutRemainingSec();
 
   authScreen.innerHTML = `
     <div class="auth-card-shell compact-auth">
@@ -179,7 +181,6 @@ function renderAuthScreen() {
         </div>
 
         ${authErrorMsg ? `<div class="auth-error" role="alert">⚠️ ${escapeHTML(authErrorMsg)}</div>` : ''}
-        ${lockSec > 0 ? `<div class="auth-error" role="alert">🔒 Tunggu ${lockSec} detik lagi sebelum mencoba masuk.</div>` : ''}
 
         ${isLogin ? `
           <form id="loginForm" novalidate>
@@ -275,14 +276,16 @@ function renderAuthScreen() {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       authErrorMsg = '';
+      const submitBtn = form.querySelector('button[type="submit"]');
       const username = authScreen.querySelector('#loginUsername').value;
       const password = authScreen.querySelector('#loginPassword').value;
       const remember = authScreen.querySelector('#loginRemember').checked;
       authDraft.loginUsername = username;
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Memeriksa...'; }
       try {
-        const user = await auth.login({ username, password, remember });
-        enterAppForUser(user);
-        showToast(`Selamat datang, ${user.displayName}! ✨`);
+        const res = await auth.login({ username, password, remember });
+        enterAppForUser(res.user, { remoteState: res.state });
+        showToast(`Selamat datang, ${res.user.displayName}! ✨`);
       } catch (err) {
         authErrorMsg = err.message || 'Gagal masuk.';
         renderAuthScreen();
@@ -294,10 +297,10 @@ function renderAuthScreen() {
         title: 'Lupa Password?',
         html: `
           <p style="margin:0 0 14px;font-size:14px;color:var(--text-sub);line-height:1.6;">
-            Karena data <strong>win-money</strong> tersimpan aman di perangkatmu sendiri, password tidak bisa dilihat oleh siapa pun.
+            Password kamu tersimpan terenkripsi dengan aman sehingga tidak dapat dilihat oleh siapa pun.
           </p>
           <p style="margin:0 0 16px;font-size:14px;color:var(--text-sub);line-height:1.6;">
-            Jika lupa password, silakan hubungi admin untuk kode berlangganan baru dan daftar akun baru, atau gunakan <strong>Coba Akun Demo</strong>.
+            Silakan hubungi admin untuk bantuan reset akun, atau gunakan <strong>Coba Akun Demo</strong>.
           </p>
           <button type="button" class="btn-primary" id="btnCloseForgot" style="width:100%;">Mengerti</button>
         `,
@@ -308,10 +311,12 @@ function renderAuthScreen() {
     });
 
     authScreen.querySelector('#btnDemoLogin').addEventListener('click', async () => {
+      const btn = authScreen.querySelector('#btnDemoLogin');
+      if (btn) { btn.disabled = true; btn.textContent = 'Membuka Demo...'; }
       try {
-        const user = await auth.loginDemo();
-        enterAppForUser(user, { withDemoData: true });
-        showToast(`Selamat datang, ${user.displayName}! ✨`);
+        const res = await auth.loginDemo();
+        enterAppForUser(res.user, { remoteState: res.state, withDemoData: true });
+        showToast(`Selamat datang, ${res.user.displayName}! ✨`);
       } catch (err) {
         authErrorMsg = err.message || 'Gagal masuk demo.';
         renderAuthScreen();
@@ -345,6 +350,7 @@ function renderAuthScreen() {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       authErrorMsg = '';
+      const submitBtn = form.querySelector('button[type="submit"]');
       const referralCode = authScreen.querySelector('#regReferral').value;
       const displayName = authScreen.querySelector('#regDisplayName').value;
       const username = authScreen.querySelector('#regUsername').value;
@@ -361,9 +367,10 @@ function renderAuthScreen() {
         if (password !== confirm) {
           throw new Error('Password dan Ulangi Password tidak sama.');
         }
-        const user = await auth.register({ displayName, username, password, referralCode, remember: true });
-        enterAppForUser(user, { withDemoData: false });
-        showToast(`Pendaftaran berhasil! Halo, ${user.displayName} 🎉`);
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Mendaftarkan...'; }
+        const res = await auth.register({ displayName, username, password, referralCode, remember: true });
+        enterAppForUser(res.user, { remoteState: res.state, withDemoData: false });
+        showToast(`Pendaftaran berhasil! Halo, ${res.user.displayName} 🎉`);
       } catch (err) {
         authErrorMsg = err.message || 'Gagal mendaftar.';
         renderAuthScreen();
@@ -486,11 +493,16 @@ store.subscribe(() => {
   if (currentUser) renderApp();
 });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && store.pendingCloudSave) {
+    store.flushCloudSave();
+  }
+});
+
 (async function boot() {
-  await auth.ensureDemoUser();
-  const existing = auth.getCurrentUser();
-  if (existing) {
-    enterAppForUser(existing);
+  const existing = await auth.restoreSession();
+  if (existing && existing.user) {
+    enterAppForUser(existing.user, { remoteState: existing.state });
   } else {
     showAuthView();
   }

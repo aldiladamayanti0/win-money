@@ -1175,47 +1175,60 @@ function openProfileSecurityModal(ctx) {
           btn.innerHTML = show ? icon('ui-eye') : icon('ui-eye-off');
         };
       });
-      body.querySelector('#btnSaveProf').onclick = () => {
+      body.querySelector('#btnSaveProf').onclick = async () => {
+        const btn = body.querySelector('#btnSaveProf');
+        btn.disabled = true;
         try {
           const oldName = user.displayName;
           const displayName = body.querySelector('#profDisplayName').value;
           const username = body.querySelector('#profUsername').value;
-          const updated = auth.updateProfile(user.id, { displayName, username });
+          const updated = await auth.updateProfile({ displayName, username });
           const sync = body.querySelector('#profSyncNames').checked;
           store.syncOwnerName(oldName, updated.displayName, {
             renamePrimaryWallet: sync,
             renamePrimaryMember: sync
           });
+          await store.flushCloudSave();
           ctx.refreshUser(updated);
           closeSub();
           ctx.showToast(`Profil diperbarui ✨`);
         } catch (err) {
           ctx.showToast(err.message);
+        } finally {
+          btn.disabled = false;
         }
       };
 
-      body.querySelector('#btnRedeemCode').onclick = () => {
+      body.querySelector('#btnRedeemCode').onclick = async () => {
+        const btn = body.querySelector('#btnRedeemCode');
+        btn.disabled = true;
         try {
           const code = body.querySelector('#profSubCode').value;
-          const updated = auth.redeemSubscriptionCode(user.id, code);
+          const updated = await auth.redeemSubscriptionCode(code);
           ctx.refreshUser(updated);
           closeSub();
           ctx.showToast(`Paket "${updated.subscription.plan}" aktif! ✨`);
         } catch (err) {
           ctx.showToast(err.message);
+        } finally {
+          btn.disabled = false;
         }
       };
 
       body.querySelector('#btnSavePw').onclick = async () => {
+        const btn = body.querySelector('#btnSavePw');
+        btn.disabled = true;
         try {
           const currentPassword = body.querySelector('#pwOld').value;
           const newPassword = body.querySelector('#pwNew').value;
-          await auth.changePassword(user.id, { currentPassword, newPassword });
+          await auth.changePassword({ currentPassword, newPassword });
           body.querySelector('#pwOld').value = '';
           body.querySelector('#pwNew').value = '';
           ctx.showToast('Password diperbarui 🔒');
         } catch (err) {
           ctx.showToast(err.message);
+        } finally {
+          btn.disabled = false;
         }
       };
     }
