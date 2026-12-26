@@ -1,0 +1,16 @@
+{
+  "name": "win-money — Pencatat Keuangan Cerdas & Imut",
+  "short_name": "win-money",
+  "description": "Aplikasi web pencatat keuangan pribadi bergaya pastel imut, responsif, aman, dengan ekspor Excel & PDF.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7F7F9",
+  "theme_color": "#EC558F",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

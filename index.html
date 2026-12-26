@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="sakura">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#EC558F" />
+  <title>win-money — Pencatat Keuangan Cerdas & Imut</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Local offline-ready Excel (.xlsx) & PDF export libraries -->
+  <script src="lib/exceljs.min.js" defer></script>
+  <script src="lib/jspdf.umd.min.js" defer></script>
+  <script src="lib/jspdf.plugin.autotable.min.js" defer></script>
+</head>
+<body>
+  <!-- Authentication Gate (Rendered when user is not logged in) -->
+  <div id="authScreen" class="auth-screen" style="display:none;"></div>
+
+  <!-- Main Authenticated Application Shell -->
+  <div id="app" class="app-shell" style="display:none;">
+    <!-- Desktop Sidebar (visible on >= 900px) -->
+    <aside class="desktop-sidebar" id="desktopSidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-brand">
+        <img src="assets/icon.svg" alt="win-money" class="sidebar-logo" />
+        <div class="sidebar-brand-text">
+          <span class="brand-name">win-money</span>
+          <span class="brand-sub" id="sidebarUserGreeting">Pencatat Keuangan</span>
+        </div>
+      </div>
+
+      <button class="sidebar-add-btn" id="sidebarAddBtn" type="button">
+        <span class="sidebar-add-icon" id="sidebarAddIcon"></span>
+        <span>Catat Transaksi</span>
+      </button>
+
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Buku Kas Aktif</div>
+        <div class="sidebar-books-list" id="sidebarBooksList"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-privacy-btn" id="sidebarPrivacyBtn" type="button" title="Sembunyikan/Tampilkan Saldo">
+          <span id="sidebarPrivacyIcon"></span>
+          <span id="sidebarPrivacyLabel">Sembunyikan Saldo</span>
+        </button>
+        <button class="sidebar-logout-btn" id="sidebarLogoutBtn" type="button" title="Keluar dari akun">
+          <span>🚪</span>
+          <span>Keluar Akun</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <main class="main-viewport" id="mainViewport">
+      <!-- Dynamic view content rendered here -->
+    </main>
+
+    <!-- Floating Action Button (Pencil — mobile/tablet) -->
+    <button class="fab-pencil" id="fabAddBtn" type="button" aria-label="Tambah Transaksi" title="Catat Transaksi Baru (N)">
+      <span id="fabPencilIcon"></span>
+    </button>
+
+    <!-- Mobile Bottom Navigation Bar (visible on < 900px) -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <!-- Add / Edit Transaction Modal (win-money Sheet + Pink Calculator) -->
+  <div class="modal-backdrop" id="txModalBackdrop" aria-hidden="true">
+    <div class="tx-modal" id="txModal" role="dialog" aria-modal="true" aria-label="Catat Transaksi"></div>
+  </div>
+
+  <!-- Secondary Modal (Dialogs: Add Book, Add Account, Calendar, Search, Budget, Category, Profile, Export) -->
+  <div class="modal-backdrop secondary-backdrop" id="subModalBackdrop" aria-hidden="true">
+    <div class="sub-modal" id="subModal" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
