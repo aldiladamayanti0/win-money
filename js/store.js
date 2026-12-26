@@ -384,6 +384,15 @@ class WinMoneyStore {
   loadForUser(user, { remoteState = null, withDemoData = false } = {}) {
     this.userId = user.id;
     this.ownerName = user.displayName || 'Pemilik';
+    this.isDemoUser = Boolean(user.isDemo);
+
+    // Demo users always get a fresh pristine showcase sandbox so clients never see leftover test edits
+    if (this.isDemoUser) {
+      this.state = createSeedState(this.ownerName);
+      this.notify();
+      return;
+    }
+
     let initializedFromRemote = false;
 
     if (remoteState && typeof remoteState === 'object' && Array.isArray(remoteState.transactions)) {
@@ -410,11 +419,10 @@ class WinMoneyStore {
       }
 
       if (!loadedLocal) {
-        this.state = (user.isDemo || withDemoData)
+        this.state = withDemoData
           ? createSeedState(this.ownerName)
           : createFreshState(this.ownerName);
       }
-      // Push initial state to Supabase cloud right away
       this.saveRaw();
       this.flushCloudSave();
       this.notify();
@@ -430,7 +438,7 @@ class WinMoneyStore {
       clearTimeout(this.syncTimer);
       this.syncTimer = null;
     }
-    if (!this.userId) return;
+    if (!this.userId || this.isDemoUser) return;
     const token = auth.getToken();
     if (!token) return;
     this.pendingCloudSave = false;
@@ -445,7 +453,7 @@ class WinMoneyStore {
   }
 
   scheduleCloudSave() {
-    if (!this.userId) return;
+    if (!this.userId || this.isDemoUser) return;
     this.pendingCloudSave = true;
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = setTimeout(() => {
@@ -460,6 +468,7 @@ class WinMoneyStore {
     }
     this.pendingCloudSave = false;
     this.userId = null;
+    this.isDemoUser = false;
     this.ownerName = 'Pemilik';
     this.state = createFreshState('Pemilik');
   }
@@ -478,7 +487,7 @@ class WinMoneyStore {
   }
 
   saveRaw() {
-    if (!this.userId) return;
+    if (!this.userId || this.isDemoUser) return;
     try {
       localStorage.setItem(this.storageKey(), JSON.stringify(this.state));
     } catch (e) {

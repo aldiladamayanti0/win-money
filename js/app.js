@@ -6,7 +6,8 @@
 
 import { icon } from './icons.js';
 import { auth, passwordStrength } from './auth.js';
-import { store, escapeHTML } from './store.js';
+import { store, escapeHTML, formatDateLongID } from './store.js';
+import { exportToExcelXLSX, exportToPDF } from './exporter.js';
 import { TransactionModal } from './calculator.js';
 import {
   renderLedgerView,
@@ -462,6 +463,69 @@ function renderNavigation() {
   });
 }
 
+function renderExpiredGate() {
+  const expText = formatDateLongID(currentUser?.subscription?.expiresAt || '');
+  fabAddBtn.classList.add('hidden');
+  mainViewport.innerHTML = `
+    <header class="hero-header compact-hero">
+      <div class="hero-inner">
+        <h1 class="hero-title" style="margin-bottom:4px;">Masa Aktif Berakhir</h1>
+        <div style="font-size:13.5px;opacity:0.92;font-weight:600;">
+          Langganan ${escapeHTML(currentUser?.displayName || '')} berakhir pada ${escapeHTML(expText)}.
+        </div>
+      </div>
+    </header>
+    <section class="sheet-body" style="margin-top:0;border-radius:0;padding-top:24px;">
+      <div class="sheet-inner" style="max-width:480px;">
+        <div class="more-card">
+          <h2 class="more-card-title">🎟️ Perpanjang Langganan</h2>
+          <p style="margin:0 0 14px;font-size:13.5px;color:var(--text-sub);">
+            Masukkan kode berlangganan baru dari admin untuk mengaktifkan kembali akunmu. Semua data catatanmu tetap tersimpan aman.
+          </p>
+          <div class="form-group">
+            <input type="text" id="expiredCodeInput" class="form-input upper-input" placeholder="Ketik kode berlangganan baru" maxlength="30" />
+          </div>
+          <button type="button" class="btn-primary" id="btnExpiredRedeem" style="width:100%;margin-bottom:14px;">Aktifkan Sekarang</button>
+          <div style="display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--border);">
+            <button type="button" class="btn-soft" id="btnExpExcel" style="flex:1;font-size:12.5px;">Download Excel</button>
+            <button type="button" class="btn-soft" id="btnExpPdf" style="flex:1;font-size:12.5px;">Download PDF</button>
+          </div>
+          <button type="button" class="btn-neutral" id="btnExpLogout" style="width:100%;margin-top:10px;">🚪 Keluar</button>
+        </div>
+      </div>
+    </section>
+  `;
+
+  mainViewport.querySelector('#btnExpiredRedeem').onclick = async () => {
+    const code = mainViewport.querySelector('#expiredCodeInput').value;
+    try {
+      const updated = await auth.redeemSubscriptionCode(code);
+      currentUser = updated;
+      showToast(`Langganan "${updated.subscription.plan}" aktif kembali! ✨`);
+      renderApp();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+  mainViewport.querySelector('#btnExpExcel').onclick = async () => {
+    try {
+      await exportToExcelXLSX({ scope: 'all', user: currentUser });
+      showToast('Excel diunduh ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+  mainViewport.querySelector('#btnExpPdf').onclick = () => {
+    try {
+      exportToPDF({ scope: 'all', user: currentUser });
+      showToast('PDF diunduh ✓');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+  mainViewport.querySelector('#btnExpLogout').onclick = handleLogout;
+}
+
 function renderApp() {
   if (!currentUser) {
     showAuthView();
@@ -469,6 +533,11 @@ function renderApp() {
   }
   applyTheme();
   renderNavigation();
+
+  if (currentUser.subscription?.isExpired && !currentUser.isAdmin && !currentUser.isDemo) {
+    renderExpiredGate();
+    return;
+  }
 
   const activeTab = store.state.settings.activeTab || 'ledger';
   if (activeTab === 'admin' && currentUser?.isAdmin) {
@@ -484,8 +553,14 @@ function renderApp() {
   }
 }
 
-fabAddBtn.addEventListener('click', () => currentUser && txModal.open());
-sidebarAddBtn.addEventListener('click', () => currentUser && txModal.open());
+fabAddBtn.addEventListener('click', () => {
+  if (!currentUser || currentUser.subscription?.isExpired) return;
+  txModal.open();
+});
+sidebarAddBtn.addEventListener('click', () => {
+  if (!currentUser || currentUser.subscription?.isExpired) return;
+  txModal.open();
+});
 sidebarPrivacyBtn.addEventListener('click', () => {
   if (!currentUser) return;
   store.updateSettings({ hideBalances: !store.state.settings.hideBalances });
@@ -512,9 +587,23 @@ store.subscribe(() => {
   if (currentUser) renderApp();
 });
 
-document.addEventListener('visibilitychange', () => {
+document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden' && store.pendingCloudSave) {
     store.flushCloudSave();
+  } else if (
+    document.visibilityState === 'visible' &&
+    currentUser &&
+    !currentUser.isDemo &&
+    !store.pendingCloudSave
+  ) {
+    const fresh = await auth.restoreSession();
+    if (fresh && fresh.user) {
+      currentUser = fresh.user;
+      if (fresh.state) {
+        store.loadForUser(fresh.user, { remoteState: fresh.state });
+      }
+      renderApp();
+    }
   }
 });
 
